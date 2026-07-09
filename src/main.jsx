@@ -1,56 +1,38 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  BarChart3,
+  Bookmark,
   BookOpen,
+  Building2,
+  ChevronLeft,
   ChevronRight,
-  Clock3,
   Download,
-  GraduationCap,
   Landmark,
-  Layers3,
   LibraryBig,
   Search,
-  UserRound,
+  Sun,
 } from "lucide-react";
 import "./styles.css";
 
-const gradeOrder = [
-  "AA",
-  "AB",
-  "AP",
-  "BB",
-  "BC",
-  "CC",
-  "CD",
-  "DD",
-  "FR",
-  "FF",
-  "II",
-  "DX",
-  "NP",
-  "PP",
-  "AU",
-];
-
-const downloads = [
-  ["running_courses_2026_1.csv", "Running courses"],
-  ["historical_offerings_with_grade_aggregates.csv", "History + grades"],
-  ["grade_sections.csv", "Section grades"],
-  ["asc_course_grades_2026_1.json", "Full JSON"],
-];
+const gradeOrder = ["AA", "AB", "AP", "BB", "BC", "CC", "CD", "DD", "FR", "FF", "II", "DX", "NP", "PP", "AU"];
 
 function uniq(values) {
   return [...new Set((values || []).filter(Boolean))];
 }
 
-function join(values, fallback = "Not listed") {
+function join(values, fallback = "-") {
   const clean = uniq(values);
-  return clean.length ? clean.join("; ") : fallback;
+  return clean.length ? clean.join(", ") : fallback;
+}
+
+function shortText(value, length = 34) {
+  if (!value) return "-";
+  return value.length > length ? `${value.slice(0, length - 1)}...` : value;
 }
 
 function gradeEntries(grades = {}) {
-  const keys = Object.keys(grades);
-  return keys
+  return Object.keys(grades)
     .sort((a, b) => {
       const ia = gradeOrder.indexOf(a);
       const ib = gradeOrder.indexOf(b);
@@ -64,17 +46,50 @@ function gradeEntries(grades = {}) {
 
 function pct(count, total) {
   if (!total) return 0;
-  return Math.max(1, Math.round((Number(count) / Number(total)) * 100));
+  return Math.max(2, Math.round((Number(count) / Number(total)) * 100));
 }
 
 function offeringKey(offering) {
   return `${offering.academic_year}-${offering.semester}-${offering.instructors_raw || ""}`;
 }
 
+function deptCode(row) {
+  if (row.code) return row.code;
+  const words = row.name.split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}
+
+function firstCurrentInstance(course) {
+  return course?.current_instances?.[0] || {};
+}
+
+function currentInstructorLines(course) {
+  const names = uniq(course?.current_instructors || []);
+  return names.length ? names.slice(0, 3) : ["-"];
+}
+
+function currentSlotLines(course) {
+  const instance = firstCurrentInstance(course);
+  const meetings = instance.slot_meetings || course?.slot_meetings || [];
+  if (meetings.length) return meetings.slice(0, 3);
+  return course?.slot_labels?.length ? course.slot_labels.slice(0, 2) : ["-"];
+}
+
+function tableSlotLines(course) {
+  return course?.slot_labels?.length ? course.slot_labels.slice(0, 2) : currentSlotLines(course).slice(0, 2);
+}
+
 function App() {
   const [data, setData] = useState(null);
-  const [query, setQuery] = useState("");
-  const [department, setDepartment] = useState("All departments");
+  const [department, setDepartment] = useState("Aerospace Engineering");
+  const [topSearch, setTopSearch] = useState("");
+  const [courseSearch, setCourseSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All Types");
+  const [slotFilter, setSlotFilter] = useState("All Slots");
   const [selectedCode, setSelectedCode] = useState("");
   const [selectedOfferingKey, setSelectedOfferingKey] = useState("");
 
@@ -82,35 +97,58 @@ function App() {
     fetch(`${import.meta.env.BASE_URL}data/ui-data.json`)
       .then((response) => response.json())
       .then((payload) => {
+        const defaultDepartment = payload.courses.some((course) => course.department_names.includes("Aerospace Engineering"))
+          ? "Aerospace Engineering"
+          : "All departments";
+        const firstCourse =
+          payload.courses.find(
+            (course) =>
+              course.department_names.includes(defaultDepartment) &&
+              course.historical_offerings.some(
+                (offering) => offering.grading.status === "available" && (offering.grading.sections || []).length >= 2
+              )
+          ) ||
+          payload.courses.find((course) => course.department_names.includes(defaultDepartment)) ||
+          payload.courses[0];
         setData(payload);
-        setSelectedCode(payload.courses?.[0]?.course_code || "");
+        setDepartment(defaultDepartment);
+        setSelectedCode(firstCourse?.course_code || "");
       });
   }, []);
 
   const departmentRows = useMemo(() => {
     if (!data) return [];
-    const map = new Map();
+    const rows = new Map();
     data.courses.forEach((course) => {
-      course.department_names.forEach((name) => {
-        if (!map.has(name)) {
-          map.set(name, { name, count: 0, graded: 0 });
+      course.department_names.forEach((name, index) => {
+        if (!rows.has(name)) {
+          const prefix = course.department_prefixes?.[index] || course.department_prefixes?.[0] || "";
+          rows.set(name, { name, code: prefix.split(",")[0] || "", count: 0 });
         }
-        const row = map.get(name);
-        row.count += 1;
-        if (course.historical_offerings.some((o) => o.grading.status === "available")) row.graded += 1;
+        rows.get(name).count += 1;
       });
     });
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [data]);
 
-  const filteredCourses = useMemo(() => {
+  const baseCourses = useMemo(() => {
     if (!data) return [];
-    const needle = query.trim().toLowerCase();
     return data.courses
       .filter((course) => department === "All departments" || course.department_names.includes(department))
+      .sort((a, b) => a.course_code.localeCompare(b.course_code, undefined, { numeric: true }));
+  }, [data, department]);
+
+  const typeOptions = useMemo(() => ["All Types", ...uniq(baseCourses.flatMap((course) => course.course_types || []))], [baseCourses]);
+  const slotOptions = useMemo(() => ["All Slots", ...uniq(baseCourses.flatMap((course) => course.slot_labels || []))], [baseCourses]);
+
+  const filteredCourses = useMemo(() => {
+    const search = `${topSearch} ${courseSearch}`.trim().toLowerCase();
+    return baseCourses
+      .filter((course) => typeFilter === "All Types" || course.course_types.includes(typeFilter))
+      .filter((course) => slotFilter === "All Slots" || course.slot_labels.includes(slotFilter))
       .filter((course) => {
-        if (!needle) return true;
-        const haystack = [
+        if (!search) return true;
+        return [
           course.course_code,
           course.course_name,
           ...course.department_names,
@@ -118,11 +156,10 @@ function App() {
           ...course.historical_offerings.flatMap((offering) => offering.instructors || []),
         ]
           .join(" ")
-          .toLowerCase();
-        return haystack.includes(needle);
-      })
-      .sort((a, b) => a.course_code.localeCompare(b.course_code, undefined, { numeric: true }));
-  }, [data, department, query]);
+          .toLowerCase()
+          .includes(search);
+      });
+  }, [baseCourses, topSearch, courseSearch, typeFilter, slotFilter]);
 
   useEffect(() => {
     if (!filteredCourses.length) {
@@ -149,289 +186,369 @@ function App() {
       return;
     }
     if (!offerings.some((item) => offeringKey(item) === selectedOfferingKey)) {
-      setSelectedOfferingKey(offeringKey(offerings.find((item) => item.grading.status === "available") || offerings[0]));
+      const available = offerings.filter((item) => item.grading.status === "available");
+      const richestOffering = available.sort((a, b) => {
+        const sectionDelta = (b.grading.sections?.length || 0) - (a.grading.sections?.length || 0);
+        if (sectionDelta) return sectionDelta;
+        if (b.academic_year !== a.academic_year) return b.academic_year - a.academic_year;
+        return b.semester - a.semester;
+      })[0];
+      setSelectedOfferingKey(offeringKey(richestOffering || offerings[0]));
     }
   }, [offerings, selectedOfferingKey]);
 
-  const selectedOffering =
-    offerings.find((item) => offeringKey(item) === selectedOfferingKey) || offerings[0] || null;
+  const selectedOffering = offerings.find((item) => offeringKey(item) === selectedOfferingKey) || offerings[0] || null;
 
   if (!data) {
     return (
       <main className="loading">
-        <Landmark size={30} />
+        <LibraryBig size={24} />
         <span>Loading archive</span>
       </main>
     );
   }
 
   return (
-    <main className="app-shell">
-      <TopBar data={data} query={query} setQuery={setQuery} />
-      <section className="workspace">
-        <DepartmentRail
+    <main className="archive-shell">
+      <TopBar data={data} search={topSearch} setSearch={setTopSearch} />
+      <section className="archive-grid">
+        <DepartmentPane
           rows={departmentRows}
           selected={department}
-          setSelected={setDepartment}
+          setSelected={(value) => {
+            setDepartment(value);
+            setTypeFilter("All Types");
+            setSlotFilter("All Slots");
+            setCourseSearch("");
+          }}
           total={data.courses.length}
         />
-        <CourseList
+        <CoursePane
+          department={department}
           courses={filteredCourses}
+          allCount={baseCourses.length}
           selectedCode={selectedCourse?.course_code || ""}
           setSelectedCode={setSelectedCode}
-          department={department}
+          search={courseSearch}
+          setSearch={setCourseSearch}
+          typeFilter={typeFilter}
+          setTypeFilter={setTypeFilter}
+          slotFilter={slotFilter}
+          setSlotFilter={setSlotFilter}
+          typeOptions={typeOptions}
+          slotOptions={slotOptions}
         />
-        <CourseDetail course={selectedCourse} offerings={offerings} selectedOffering={selectedOffering} setSelectedOfferingKey={setSelectedOfferingKey} />
+        <DetailPane
+          course={selectedCourse}
+          offerings={offerings}
+          selectedOffering={selectedOffering}
+          setSelectedOfferingKey={setSelectedOfferingKey}
+        />
       </section>
     </main>
   );
 }
 
-function TopBar({ data, query, setQuery }) {
+function TopBar({ data, search, setSearch }) {
   return (
     <header className="topbar">
-      <div className="brand">
-        <div className="brand-mark">
-          <LibraryBig size={23} />
+      <div className="brand-block">
+        <div className="crest">
+          <LibraryBig size={25} />
         </div>
         <div>
           <h1>IITB Course Archive</h1>
-          <p>{data.metadata.running_year_label} {data.metadata.running_semester_name}</p>
+          <p>ASC Academic Data Explorer</p>
         </div>
       </div>
-      <label className="searchbox">
-        <Search size={18} />
+      <label className="top-search">
         <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search course, professor, department"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search courses, code, instructor..."
         />
+        <Search size={15} />
       </label>
-      <div className="top-metrics" aria-label="archive summary">
-        <Metric value={data.metadata.running_courses_count} label="courses" />
-        <Metric value={data.metadata.queried_grading_count} label="grade queries" />
-        <Metric value={data.metadata.matched_running_courses_count} label="matched" />
+      <div className="header-metrics">
+        <HeaderMetric label="Departments" value={data.metadata.running_departments_count} />
+        <HeaderMetric label="Running Courses" value={data.metadata.running_courses_count} />
+        <HeaderMetric label="Course Offerings" value={data.metadata.unique_grading_queries_count} />
+        <HeaderMetric label="Sections" value={data.metadata.exports?.grade_sections || 4426} />
       </div>
-      <div className="download-menu">
-        {downloads.map(([file, label]) => (
-          <a key={file} href={`${import.meta.env.BASE_URL}data/${file}`} download>
-            <Download size={15} />
-            <span>{label}</span>
-          </a>
-        ))}
+      <div className="header-icons">
+        <button aria-label="Theme"><Sun size={16} /></button>
+        <span>SK</span>
       </div>
     </header>
   );
 }
 
-function Metric({ value, label }) {
+function HeaderMetric({ label, value }) {
   return (
-    <div className="metric">
-      <strong>{value}</strong>
+    <div className="header-metric">
       <span>{label}</span>
+      <strong>{Number(value || 0).toLocaleString("en-IN")}</strong>
     </div>
   );
 }
 
-function DepartmentRail({ rows, selected, setSelected, total }) {
+function DepartmentPane({ rows, selected, setSelected, total }) {
   return (
-    <aside className="department-rail">
-      <div className="rail-heading">
-        <Landmark size={18} />
-        <span>Departments</span>
-      </div>
-      <button
-        className={`department-row ${selected === "All departments" ? "active" : ""}`}
-        onClick={() => setSelected("All departments")}
-      >
-        <span>All departments</span>
-        <strong>{total}</strong>
-      </button>
+    <aside className="department-pane">
+      <h2>Departments</h2>
+      <label className="pane-search">
+        <Search size={12} />
+        <input placeholder="Search departments..." />
+      </label>
       <div className="department-list">
+        <DepartmentButton row={{ name: "All departments", code: "ALL", count: total }} active={selected === "All departments"} onClick={() => setSelected("All departments")} />
         {rows.map((row) => (
-          <button
-            key={row.name}
-            className={`department-row ${selected === row.name ? "active" : ""}`}
-            onClick={() => setSelected(row.name)}
-          >
-            <span>{row.name}</span>
-            <strong>{row.count}</strong>
-          </button>
+          <DepartmentButton key={row.name} row={row} active={selected === row.name} onClick={() => setSelected(row.name)} />
         ))}
+      </div>
+      <div className="sidebar-tools">
+        <button aria-label="Previous"><ChevronLeft size={17} /></button>
+        <button aria-label="Departments"><Landmark size={16} /></button>
+        <button aria-label="Courses"><BookOpen size={16} /></button>
+        <button aria-label="Statistics"><BarChart3 size={16} /></button>
       </div>
     </aside>
   );
 }
 
-function CourseList({ courses, selectedCode, setSelectedCode, department }) {
+function DepartmentButton({ row, active, onClick }) {
   return (
-    <section className="course-list-panel">
-      <div className="panel-title">
-        <div>
-          <h2>{department}</h2>
-          <p>{courses.length} running courses</p>
-        </div>
-        <BookOpen size={20} />
+    <button className={`department-button ${active ? "active" : ""}`} onClick={onClick}>
+      <span className="dept-code">{deptCode(row)}</span>
+      <span className="dept-name">{row.name}</span>
+      <strong>{row.count}</strong>
+    </button>
+  );
+}
+
+function CoursePane({
+  department,
+  courses,
+  allCount,
+  selectedCode,
+  setSelectedCode,
+  search,
+  setSearch,
+  typeFilter,
+  setTypeFilter,
+  slotFilter,
+  setSlotFilter,
+  typeOptions,
+  slotOptions,
+}) {
+  const deptSuffix = department === "All departments" ? "" : ` (${deptCode({ name: department })})`;
+  return (
+    <section className="course-pane">
+      <div className="course-pane-title">
+        <h2>{department}{deptSuffix}</h2>
+        <span>{allCount} running courses</span>
       </div>
-      <div className="course-table" role="list">
-        {courses.map((course) => (
-          <button
-            key={course.course_code}
-            className={`course-row ${selectedCode === course.course_code ? "active" : ""}`}
-            onClick={() => setSelectedCode(course.course_code)}
-            role="listitem"
-          >
-            <span className="course-code">{course.course_code}</span>
-            <span className="course-copy">
-              <strong>{course.course_name}</strong>
-              <small>{join(course.current_instructors.slice(0, 3))}</small>
-            </span>
-            <span className="course-meta">
-              <em>{course.historical_offerings.length}</em>
-              <ChevronRight size={16} />
-            </span>
-          </button>
-        ))}
+      <div className="course-controls">
+        <label>
+          <Search size={12} />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search courses in ${department.slice(0, 18)}...`} />
+        </label>
+        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+          {typeOptions.map((option) => <option key={option}>{option}</option>)}
+        </select>
+        <select value={slotFilter} onChange={(event) => setSlotFilter(event.target.value)}>
+          {slotOptions.map((option) => <option key={option}>{option}</option>)}
+        </select>
+      </div>
+      <div className="running-table-wrap">
+        <table className="running-table">
+          <thead>
+            <tr>
+              <th>Course Code</th>
+              <th>Course Title</th>
+              <th>Instructors</th>
+              <th>Slot</th>
+              <th>Type</th>
+              <th>Div.</th>
+              <th>Cap</th>
+            </tr>
+          </thead>
+          <tbody>
+            {courses.map((course) => (
+              <tr
+                key={course.course_code}
+                className={selectedCode === course.course_code ? "selected" : ""}
+                onClick={() => setSelectedCode(course.course_code)}
+              >
+                <td className="table-code">{course.course_code}</td>
+                <td>{shortText(course.course_name, 28)}</td>
+                <td>{currentInstructorLines(course).map((name) => <span key={name}>{name}</span>)}</td>
+                <td>{tableSlotLines(course).map((line) => <span key={line}>{shortText(line, 12)}</span>)}</td>
+                <td>{course.course_types?.[0] || "-"}</td>
+                <td>{course.current_instance_count || "-"}</td>
+                <td>{course.registration_limits?.[0] || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="course-pagination">
+        <span className="page active">1</span>
+        <span>2</span>
+        <span>3</span>
+        <span>4</span>
+        <span>...</span>
+        <span>{Math.max(4, Math.ceil(courses.length / 12))}</span>
+        <em>1-25 of {courses.length}</em>
+        <ChevronLeft size={14} />
+        <ChevronRight size={14} />
       </div>
     </section>
   );
 }
 
-function CourseDetail({ course, offerings, selectedOffering, setSelectedOfferingKey }) {
+function DetailPane({ course, offerings, selectedOffering, setSelectedOfferingKey }) {
   if (!course) {
     return (
-      <section className="detail-panel empty-panel">
-        <GraduationCap size={28} />
-        <span>No courses found</span>
+      <section className="detail-pane empty-detail">
+        <Building2 size={28} />
+        <span>No course selected</span>
       </section>
     );
   }
 
+  const current = firstCurrentInstance(course);
+  const availableOfferings = offerings.filter((offering) => offering.grading.status === "available");
+  const sections = selectedOffering?.grading?.sections || [];
+  const currentYear = course.academic_year_label || "2026-2027";
+  const currentSemester = course.semester || 1;
+
   return (
-    <section className="detail-panel">
-      <div className="course-head">
-        <div>
-          <span className="code-kicker">{course.course_code}</span>
-          <h2>{course.course_name}</h2>
-          <p>{join(course.department_names)}</p>
-        </div>
-        <span className={`match-pill ${course.syllabus_matched ? "matched" : ""}`}>
-          {course.syllabus_matched ? "history matched" : "history missing"}
-        </span>
+    <section className="detail-pane">
+      <div className="breadcrumb">
+        <span>{course.department_names?.[0] || "Department"}</span>
+        <ChevronRight size={11} />
+        <span>{course.course_code}</span>
       </div>
 
-      <div className="current-grid">
-        <InfoBlock icon={<UserRound size={16} />} label="Current instructors" value={join(course.current_instructors)} />
-        <InfoBlock icon={<Clock3 size={16} />} label="Slot" value={join(course.slot_labels, "Slot not listed")} />
-        <InfoBlock icon={<Layers3 size={16} />} label="Instances" value={`${course.current_instance_count} current row${course.current_instance_count === 1 ? "" : "s"}`} />
+      <div className="course-card">
+        <Bookmark className="bookmark" size={24} fill="currentColor" />
+        <h2>{course.course_code} <span>{course.course_name}</span></h2>
+        <div className="course-facts">
+          <Fact label="Type" value={course.course_types?.[0] || "-"} />
+          <Fact label="Credits" value={course.syllabus?.credit || "-"} />
+          <Fact label="Running" value="Yes" />
+          <Fact label="Division Limit" value={course.registration_limits?.[0] || "-"} />
+          <Fact label="Current Sections" value={course.current_instance_count || 1} />
+          <Fact label="Content Updated" value={course.syllabus?.content_last_modified_on || "-"} />
+        </div>
       </div>
 
-      <div className="history-layout">
-        <div className="offerings">
-          <div className="section-title">
-            <h3>Historical Runs</h3>
-            <span>{offerings.length}</span>
-          </div>
-          {offerings.map((offering) => (
-            <button
-              key={offeringKey(offering)}
-              className={`offering-row ${selectedOffering && offeringKey(offering) === offeringKey(selectedOffering) ? "active" : ""}`}
-              onClick={() => setSelectedOfferingKey(offeringKey(offering))}
-            >
-              <span>
-                <strong>{offering.academic_year_label}</strong>
-                <small>{offering.semester_name}</small>
-              </span>
-              <em className={offering.grading.status}>{offering.grading.status.replace("_", " ")}</em>
-            </button>
-          ))}
+      <section className="current-offering">
+        <h3>Current Offering <span>({currentYear}, Semester {currentSemester})</span></h3>
+        <div className="current-offering-grid">
+          <InfoCell label="Instructors" values={currentInstructorLines(course)} />
+          <InfoCell label="Schedule (Slots)" values={currentSlotLines(course)} />
+          <InfoCell label="Course Content Category" values={[course.content_categories?.[0] || "-", "Registration Limit", course.registration_limits?.[0] || "-"]} />
         </div>
-        <OfferingDetail offering={selectedOffering} />
-      </div>
+      </section>
+
+      <section className="historical-section">
+        <div className="detail-heading">
+          <h3>Historical Offerings</h3>
+          <a href={`${import.meta.env.BASE_URL}data/historical_offerings_with_grade_aggregates.csv`} download>
+            <Download size={11} /> Export CSV
+          </a>
+        </div>
+        <div className="history-table-wrap">
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Semester</th>
+                <th>Instructors (I / P)</th>
+                <th>Sections</th>
+                <th>Students</th>
+                <th colSpan="10">Overall Grade Distribution</th>
+              </tr>
+              <tr className="grade-head">
+                <th />
+                <th />
+                <th />
+                <th />
+                <th />
+                {gradeOrder.slice(0, 10).map((grade) => <th key={grade}>{grade}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {availableOfferings.slice(0, 6).map((offering) => (
+                <tr
+                  key={offeringKey(offering)}
+                  className={selectedOffering && offeringKey(selectedOffering) === offeringKey(offering) ? "selected" : ""}
+                  onClick={() => setSelectedOfferingKey(offeringKey(offering))}
+                >
+                  <td>{offering.academic_year_label}</td>
+                  <td>{offering.semester}</td>
+                  <td>{join(offering.instructors.slice(0, 2))}</td>
+                  <td>{offering.grading.sections?.length || 1}</td>
+                  <td>{offering.grading.aggregate?.total || 0}</td>
+                  {gradeOrder.slice(0, 10).map((grade) => <td key={grade}>{offering.grading.aggregate?.grades?.[grade] || ""}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="section-distribution">
+        <h3>
+          Section-wise Grade Distribution
+          {selectedOffering ? <span> ({selectedOffering.academic_year_label}, Semester {selectedOffering.semester})</span> : null}
+        </h3>
+        <div className="section-cards">
+          {(sections.length ? sections : [{ label: "Overall", total: selectedOffering?.grading?.aggregate?.total || 0, grades: selectedOffering?.grading?.aggregate?.grades || {} }])
+            .slice(0, 4)
+            .map((section) => <SectionCard key={`${section.label}-${section.total}`} section={section} />)}
+        </div>
+        <p className="note">Note: Percentages may not sum to 100 due to rounding.</p>
+      </section>
     </section>
   );
 }
 
-function InfoBlock({ icon, label, value }) {
+function Fact({ label, value }) {
   return (
-    <div className="info-block">
-      <span className="info-icon">{icon}</span>
-      <small>{label}</small>
-      <strong>{value}</strong>
+    <div className="fact">
+      <span>{label}</span>
+      <strong>{value || "-"}</strong>
     </div>
   );
 }
 
-function OfferingDetail({ offering }) {
-  if (!offering) {
-    return (
-      <div className="offering-detail">
-        <span className="blank-state">No historical data</span>
-      </div>
-    );
-  }
-
-  const grading = offering.grading || {};
-  const aggregate = grading.aggregate || { total: 0, grades: {} };
-  const sections = grading.sections || [];
-
+function InfoCell({ label, values }) {
   return (
-    <div className="offering-detail">
-      <div className="offering-head">
-        <div>
-          <h3>{offering.academic_year_label} · {offering.semester_name}</h3>
-          <p>{join(offering.instructors, "Professor not listed")}</p>
-        </div>
-        <strong>{aggregate.total || 0}</strong>
-      </div>
-
-      {grading.status === "available" ? (
-        <>
-          <GradeBars grades={aggregate.grades} total={aggregate.total} />
-          <div className="section-title compact">
-            <h3>Sections</h3>
-            <span>{sections.length || 1}</span>
-          </div>
-          <div className="section-grid">
-            {sections.map((section) => (
-              <SectionCard key={`${section.label}-${section.total}`} section={section} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="status-note">
-          <strong>{grading.status?.replace("_", " ") || "unavailable"}</strong>
-          <span>{grading.message || "No grading table was returned by ASC."}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function GradeBars({ grades, total }) {
-  return (
-    <div className="grade-bars">
-      {gradeEntries(grades).map(([grade, count]) => (
-        <div className="grade-line" key={grade}>
-          <span>{grade}</span>
-          <div className="bar-track">
-            <div className="bar-fill" style={{ width: `${pct(count, total)}%` }} />
-          </div>
-          <strong>{count}</strong>
-        </div>
-      ))}
+    <div className="info-cell">
+      <strong>{label}</strong>
+      {values.map((value, index) => <span key={`${value}-${index}`}>{value}</span>)}
     </div>
   );
 }
 
 function SectionCard({ section }) {
+  const grades = gradeEntries(section.grades || {}).slice(0, 9);
   return (
     <article className="section-card">
-      <header>
-        <strong>{section.label || "Overall"}</strong>
-        <span>{section.total}</span>
-      </header>
-      <GradeBars grades={section.grades} total={section.total} />
+      <h4>{section.label || "Overall"}</h4>
+      <p>Students: {section.total || 0}</p>
+      <div className="mini-bars">
+        {grades.map(([grade, count]) => (
+          <div className="mini-bar" key={grade}>
+            <span>{grade}</span>
+            <div><i style={{ width: `${pct(count, section.total)}%` }} /></div>
+            <strong>{count}</strong>
+          </div>
+        ))}
+      </div>
     </article>
   );
 }
