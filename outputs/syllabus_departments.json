@@ -1,0 +1,224 @@
+[
+  {
+    "view": "",
+    "deptcd": "AES,AE,",
+    "name": "Aerospace Engineering",
+    "label": "Aerospace Engineering (AES,AE,)"
+  },
+  {
+    "view": "",
+    "deptcd": "GP,",
+    "name": "Applied Geophysics",
+    "label": "Applied Geophysics (GP,)"
+  },
+  {
+    "view": "",
+    "deptcd": "BS,BB,BBS,BT,BM,",
+    "name": "Biosciences and Bioengineering",
+    "label": "Biosciences and Bioengineering (BS,BB,BBS,BT,BM,)"
+  },
+  {
+    "view": "",
+    "deptcd": "CL,CLS,",
+    "name": "Chemical Engineering",
+    "label": "Chemical Engineering (CL,CLS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "CH,CHS,",
+    "name": "Chemistry",
+    "label": "Chemistry (CH,CHS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "CE,CES,",
+    "name": "Civil Engineering",
+    "label": "Civil Engineering (CE,CES,)"
+  },
+  {
+    "view": "",
+    "deptcd": "CS,CSS,",
+    "name": "Computer Science and Engineering",
+    "label": "Computer Science and Engineering (CS,CSS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "GP,GS,GSS,",
+    "name": "Earth Sciences",
+    "label": "Earth Sciences (GP,GS,GSS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "EC,",
+    "name": "Economics",
+    "label": "Economics (EC,)"
+  },
+  {
+    "view": "",
+    "deptcd": "EES,EE,",
+    "name": "Electrical Engineering",
+    "label": "Electrical Engineering (EES,EE,)"
+  },
+  {
+    "view": "",
+    "deptcd": "EN,ENS,",
+    "name": "Energy Science and Engineering",
+    "label": "Energy Science and Engineering (EN,ENS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "EP,",
+    "name": "Engineering Physics",
+    "label": "Engineering Physics (EP,)"
+  },
+  {
+    "view": "",
+    "deptcd": "HSS,HS,",
+    "name": "Humanities and Social Sciences",
+    "label": "Humanities and Social Sciences (HSS,HS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "MA,",
+    "name": "Mathematics",
+    "label": "Mathematics (MA,)"
+  },
+  {
+    "view": "",
+    "deptcd": "MES,ME,",
+    "name": "Mechanical Engineering",
+    "label": "Mechanical Engineering (MES,ME,)"
+  },
+  {
+    "view": "",
+    "deptcd": "MM,MMS,",
+    "name": "Metallurgical Engineering and Materials Science",
+    "label": "Metallurgical Engineering and Materials Science (MM,MMS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "PHS,PH,",
+    "name": "Physics",
+    "label": "Physics (PHS,PH,)"
+  },
+  {
+    "view": "",
+    "deptcd": "SI,",
+    "name": "Statistics",
+    "label": "Statistics (SI,)"
+  },
+  {
+    "view": "",
+    "deptcd": "PS,PSS,",
+    "name": "Ashank Desai Centre for Policy Studies",
+    "label": "Ashank Desai Centre for Policy Studies (PS,PSS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "DS,",
+    "name": "Centre for Machine Intelligence and Data Science",
+    "label": "Centre for Machine Intelligence and Data Science (DS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "NTS,NT,",
+    "name": "Centre for Research in Nanotechnology and Science",
+    "label": "Centre for Research in Nanotechnology and Science (NTS,NT,)"
+  },
+  {
+    "view": "",
+    "deptcd": "TD,TDO,TDE,",
+    "name": "Centre for Technology Alternatives for Rural Areas",
+    "label": "Centre for Technology Alternatives for Rural Areas (TD,TDO,TDE,)"
+  },
+  {
+    "view": "",
+    "deptcd": "USS,US,",
+    "name": "Centre for Urban Science and Engineering",
+    "label": "Centre for Urban Science and Engineering (USS,US,)"
+  },
+  {
+    "view": "",
+    "deptcd": "NR,GNR,",
+    "name": "Centre of Studies in Resources Engineering",
+    "label": "Centre of Studies in Resources Engineering (NR,GNR,)"
+  },
+  {
+    "view": "",
+    "deptcd": "ENT,",
+    "name": "Desai Sethi School of Entrepreneurship",
+    "label": "Desai Sethi School of Entrepreneurship (ENT,)"
+  },
+  {
+    "view": "",
+    "deptcd": "ES,ESS,",
+    "name": "Environmental Science and Engineering",
+    "label": "Environmental Science and Engineering (ES,ESS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "DH,",
+    "name": "Koita Centre for Digital Health",
+    "label": "Koita Centre for Digital Health (DH,)"
+  },
+  {
+    "view": "",
+    "deptcd": "AN,",
+    "name": "Animation",
+    "label": "Animation (AN,)"
+  },
+  {
+    "view": "",
+    "deptcd": "ID,DE,DEP,",
+    "name": "IDC School of Design",
+    "label": "IDC School of Design (ID,DE,DEP,)"
+  },
+  {
+    "view": "",
+    "deptcd": "IN,",
+    "name": "Interaction Design",
+    "label": "Interaction Design (IN,)"
+  },
+  {
+    "view": "",
+    "deptcd": "MD,",
+    "name": "Mobility and Vehicle Design",
+    "label": "Mobility and Vehicle Design (MD,)"
+  },
+  {
+    "view": "",
+    "deptcd": "VC,",
+    "name": "Visual Communication",
+    "label": "Visual Communication (VC,)"
+  },
+  {
+    "view": "",
+    "deptcd": "CM,CMS,",
+    "name": "Centre for Climate Studies",
+    "label": "Centre for Climate Studies (CM,CMS,)"
+  },
+  {
+    "view": "",
+    "deptcd": "ETS,ET,",
+    "name": "Centre for Educational Technology ",
+    "label": "Centre for Educational Technology (ETS,ET,)"
+  },
+  {
+    "view": "",
+    "deptcd": "SCS,SC,",
+    "name": "Centre for Systems and Control ",
+    "label": "Centre for Systems and Control (SCS,SC,)"
+  },
+  {
+    "view": "",
+    "deptcd": "IES,IE,",
+    "name": "Industrial Engineering and Operations Research",
+    "label": "Industrial Engineering and Operations Research (IES,IE,)"
+  },
+  {
+    "view": "",
+    "deptcd": "SOM,MG,MGT,MNG,IWE,MGS,",
+    "name": "Shailesh J. Mehta School of Management",
+    "label": "Shailesh J. Mehta School of Management (SOM,MG,MGT,MNG,IWE,MGS,)"
+  }
+]
