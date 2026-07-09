@@ -25,6 +25,16 @@ DOWNLOAD_FILES = [
 ]
 
 
+def trim_syllabus(syllabus: dict | None) -> dict:
+    if not syllabus:
+        return {}
+    return {
+        "credit": syllabus.get("credit", ""),
+        "content_last_modified_on": syllabus.get("content_last_modified_on", ""),
+        "course_detail_href": syllabus.get("course_detail_href", ""),
+    }
+
+
 def trim_instance(instance: dict) -> dict:
     return {
         "sr_no": instance.get("sr_no"),
@@ -84,6 +94,7 @@ def main() -> None:
                 "venues": course.get("venues", []),
                 "registration_limits": course.get("registration_limits", []),
                 "syllabus_matched": course.get("syllabus_matched", False),
+                "syllabus": trim_syllabus(course.get("syllabus")),
                 "current_instances": [trim_instance(item) for item in course.get("current_instances", [])],
                 "historical_offerings": [trim_offering(item) for item in course.get("historical_offerings", [])],
             }
