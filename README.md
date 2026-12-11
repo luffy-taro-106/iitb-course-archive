@@ -1,7 +1,7 @@
 # IITB Course Archive
 
-Generated from ASC on 2026-07-09 for academic year 2026-2027, semester 1
-Autumn.
+Generated from ASC on 2026-12-11 for academic year 2026-2027, semester 2
+Spring. Historical grade statistics include Autumn 2026-27 (semester 1).
 
 ## Web App
 
@@ -19,10 +19,10 @@ npm run dev
 
 ## Main Outputs
 
-- `outputs/asc_course_grades_2026_1.json` - full nested dataset.
-- `outputs/running_courses_2026_1.csv` - distinct running courses, aggregated
+- `outputs/asc_course_grades_2026_2.json` - full nested dataset.
+- `outputs/running_courses_2026_2.csv` - distinct running courses, aggregated
   across current divisions/instances.
-- `outputs/running_course_instances_2026_1.csv` - raw ASC running-course rows,
+- `outputs/running_course_instances_2026_2.csv` - raw ASC running-course rows,
   including multiple current divisions/sections.
 - `outputs/historical_offerings_with_grade_aggregates.csv` - one row per
   running course and historical year/semester, with aggregate grade counts.
@@ -42,8 +42,26 @@ npm run dev
 
 ## Script
 
-The reusable extractor is at `scripts/asc_extract.py`. It expects a logged-in
-ASC `JSESSIONID` via `ASC_JSESSIONID` or `--session-cookie`.
+The reusable extractor is at `scripts/asc_extract.py`. It needs a logged-in ASC
+session, either as a `JSESSIONID` (`ASC_JSESSIONID` or `--session-cookie`) or
+through a browser bridge. ASC marks the cookie HttpOnly, so the bridge is usually
+easier: the script serves fetch jobs on `127.0.0.1`, and a small loop, which the
+script prints at startup, runs in the DevTools console of a logged-in
+`asc.iitb.ac.in` tab and performs them with the browser's session.
+
+Refreshing for a new semester (the Spring 2026-27 run):
+
+```bash
+python3 scripts/asc_extract.py --year 2026 --semester 2 \
+  --browser-bridge-port 8765 --workers 4 \
+  --reuse-grading previous/grading_by_key.json --reuse-before 2026-1 \
+  --extra-grade-semester 2026-1
+```
+
+- `--reuse-grading` / `--reuse-before` keep already-final grade pages from older
+  semesters instead of refetching them.
+- `--extra-grade-semester` queries the just-finished semester for every running
+  course, even where the syllabus offering list doesn't show it yet.
 
 The UI data bundle is generated with:
 

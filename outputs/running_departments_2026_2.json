@@ -1,0 +1,212 @@
+[
+  {
+    "prefixes": "AE,AES",
+    "name": "Aerospace Engineering",
+    "course_count": 47,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=AE,AES&year=2026&semester=2",
+    "deptcd": "AE,AES"
+  },
+  {
+    "prefixes": "BS,BT,BM,BB,BBS",
+    "name": "Biosciences and Bioengineering",
+    "course_count": 30,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=BS,BT,BM,BB,BBS&year=2026&semester=2",
+    "deptcd": "BS,BT,BM,BB,BBS"
+  },
+  {
+    "prefixes": "CE,CES",
+    "name": "Civil Engineering",
+    "course_count": 63,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=CE,CES&year=2026&semester=2",
+    "deptcd": "CE,CES"
+  },
+  {
+    "prefixes": "CH,CHS",
+    "name": "Chemistry",
+    "course_count": 41,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=CH,CHS&year=2026&semester=2",
+    "deptcd": "CH,CHS"
+  },
+  {
+    "prefixes": "CL,CLS",
+    "name": "Chemical Engineering",
+    "course_count": 42,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=CL,CLS&year=2026&semester=2",
+    "deptcd": "CL,CLS"
+  },
+  {
+    "prefixes": "CS,CSS",
+    "name": "Computer Science and Engineering",
+    "course_count": 59,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=CS,CSS&year=2026&semester=2",
+    "deptcd": "CS,CSS"
+  },
+  {
+    "prefixes": "DH",
+    "name": "Koita Centre for Digital Health",
+    "course_count": 8,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=DH&year=2026&semester=2",
+    "deptcd": "DH"
+  },
+  {
+    "prefixes": "DS",
+    "name": "Centre for Machine Intelligence and Data Science",
+    "course_count": 10,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=DS&year=2026&semester=2",
+    "deptcd": "DS"
+  },
+  {
+    "prefixes": "EC",
+    "name": "Economics",
+    "course_count": 16,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=EC&year=2026&semester=2",
+    "deptcd": "EC"
+  },
+  {
+    "prefixes": "EE,EES",
+    "name": "Electrical Engineering",
+    "course_count": 70,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=EE,EES&year=2026&semester=2",
+    "deptcd": "EE,EES"
+  },
+  {
+    "prefixes": "EN,ENS",
+    "name": "Energy Science and Engineering",
+    "course_count": 32,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=EN,ENS&year=2026&semester=2",
+    "deptcd": "EN,ENS"
+  },
+  {
+    "prefixes": "ENT",
+    "name": "Desai Sethi School of Entrepreneurship",
+    "course_count": 13,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=ENT&year=2026&semester=2",
+    "deptcd": "ENT"
+  },
+  {
+    "prefixes": "ES,ESS",
+    "name": "Environmental Science and Engineering",
+    "course_count": 35,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=ES,ESS&year=2026&semester=2",
+    "deptcd": "ES,ESS"
+  },
+  {
+    "prefixes": "ET,ETS",
+    "name": "Centre for Educational Technology",
+    "course_count": 7,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=ET,ETS&year=2026&semester=2",
+    "deptcd": "ET,ETS"
+  },
+  {
+    "prefixes": "GNR,NR",
+    "name": "Centre of Studies in Resources Engineering",
+    "course_count": 13,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=GNR,NR&year=2026&semester=2",
+    "deptcd": "GNR,NR"
+  },
+  {
+    "prefixes": "GP",
+    "name": "Applied Geophysics",
+    "course_count": 19,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=GP&year=2026&semester=2",
+    "deptcd": "GP"
+  },
+  {
+    "prefixes": "GS,GP,GSS",
+    "name": "Earth Sciences",
+    "course_count": 50,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=GS,GP,GSS&year=2026&semester=2",
+    "deptcd": "GS,GP,GSS"
+  },
+  {
+    "prefixes": "HS,HSS",
+    "name": "Humanities and Social Sciences",
+    "course_count": 42,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=HS,HSS&year=2026&semester=2",
+    "deptcd": "HS,HSS"
+  },
+  {
+    "prefixes": "ID,DE,DEP",
+    "name": "IDC School of Design",
+    "course_count": 95,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=ID,DE,DEP&year=2026&semester=2",
+    "deptcd": "ID,DE,DEP"
+  },
+  {
+    "prefixes": "IE,IES",
+    "name": "Industrial Engineering and Operations Research",
+    "course_count": 29,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=IE,IES&year=2026&semester=2",
+    "deptcd": "IE,IES"
+  },
+  {
+    "prefixes": "MA,SI,MAS",
+    "name": "Mathematics/ASI",
+    "course_count": 44,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=MA,SI,MAS&year=2026&semester=2",
+    "deptcd": "MA,SI,MAS"
+  },
+  {
+    "prefixes": "ME,MES",
+    "name": "Mechanical Engineering",
+    "course_count": 50,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=ME,MES&year=2026&semester=2",
+    "deptcd": "ME,MES"
+  },
+  {
+    "prefixes": "MG,MGT,MNG,SOM,IWE,MGS",
+    "name": "Shailesh J. Mehta School of Management",
+    "course_count": 51,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=MG,MGT,MNG,SOM,IWE,MGS&year=2026&semester=2",
+    "deptcd": "MG,MGT,MNG,SOM,IWE,MGS"
+  },
+  {
+    "prefixes": "MMM",
+    "name": "Materials, Manufacturing, and Modelling",
+    "course_count": 3,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=MMM&year=2026&semester=2",
+    "deptcd": "MMM"
+  },
+  {
+    "prefixes": "MM,MMS",
+    "name": "Metallurgical Engineering and Materials Science",
+    "course_count": 54,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=MM,MMS&year=2026&semester=2",
+    "deptcd": "MM,MMS"
+  },
+  {
+    "prefixes": "MS",
+    "name": "Makerspace",
+    "course_count": 1,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=MS&year=2026&semester=2",
+    "deptcd": "MS"
+  },
+  {
+    "prefixes": "PH,PHS",
+    "name": "Physics",
+    "course_count": 45,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=PH,PHS&year=2026&semester=2",
+    "deptcd": "PH,PHS"
+  },
+  {
+    "prefixes": "PS,PSS",
+    "name": "Ashank Desai Centre for Policy Studies",
+    "course_count": 15,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=PS,PSS&year=2026&semester=2",
+    "deptcd": "PS,PSS"
+  },
+  {
+    "prefixes": "SC,SCS",
+    "name": "Centre for Systems and Control",
+    "course_count": 15,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=SC,SCS&year=2026&semester=2",
+    "deptcd": "SC,SCS"
+  },
+  {
+    "prefixes": "TD,TDE,TDO,TDS",
+    "name": "Centre for Technology Alternatives for Rural Areas",
+    "course_count": 18,
+    "href": "https://asc.iitb.ac.in/academic/utility/RunningCourses.jsp?deptcd=TD,TDE,TDO,TDS&year=2026&semester=2",
+    "deptcd": "TD,TDE,TDO,TDS"
+  }
+]

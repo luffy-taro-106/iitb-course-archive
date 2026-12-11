@@ -12,17 +12,23 @@ OUTPUTS = ROOT / "outputs"
 PUBLIC_DATA = ROOT / "public" / "data"
 
 
-DOWNLOAD_FILES = [
-    "running_courses_2026_1.csv",
-    "running_course_instances_2026_1.csv",
-    "historical_offerings_with_grade_aggregates.csv",
-    "grade_sections.csv",
-    "grade_counts_long.csv",
-    "extraction_summary.json",
-    "asc_course_grades_2026_1.json",
-    "syllabus_courses_by_code.json",
-    "grading_by_key.json",
-]
+def running_tag() -> str:
+    summary = json.loads((OUTPUTS / "extraction_summary.json").read_text(encoding="utf-8"))
+    return f"{summary['running_year']}_{summary['running_semester']}"
+
+
+def download_files(tag: str) -> list[str]:
+    return [
+        f"running_courses_{tag}.csv",
+        f"running_course_instances_{tag}.csv",
+        "historical_offerings_with_grade_aggregates.csv",
+        "grade_sections.csv",
+        "grade_counts_long.csv",
+        "extraction_summary.json",
+        f"asc_course_grades_{tag}.json",
+        "syllabus_courses_by_code.json",
+        "grading_by_key.json",
+    ]
 
 
 def trim_syllabus(syllabus: dict | None) -> dict:
@@ -75,7 +81,8 @@ def trim_offering(offering: dict) -> dict:
 
 def main() -> None:
     PUBLIC_DATA.mkdir(parents=True, exist_ok=True)
-    data = json.loads((OUTPUTS / "asc_course_grades_2026_1.json").read_text(encoding="utf-8"))
+    tag = running_tag()
+    data = json.loads((OUTPUTS / f"asc_course_grades_{tag}.json").read_text(encoding="utf-8"))
 
     courses = []
     for course in data["distinct_courses"]:
@@ -107,7 +114,12 @@ def main() -> None:
     }
     (PUBLIC_DATA / "ui-data.json").write_text(json.dumps(ui_data, separators=(",", ":")), encoding="utf-8")
 
-    for name in DOWNLOAD_FILES:
+    names = download_files(tag)
+    # Drop data files left over from earlier semesters so the public bundle stays current.
+    for stale in PUBLIC_DATA.glob("*_[0-9][0-9][0-9][0-9]_[0-9].*"):
+        if stale.name not in names:
+            stale.unlink()
+    for name in names:
         source = OUTPUTS / name
         if source.exists():
             shutil.copy2(source, PUBLIC_DATA / name)

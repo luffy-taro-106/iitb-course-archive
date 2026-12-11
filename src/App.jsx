@@ -215,7 +215,10 @@ export default function App() {
           <GraduationCap size={24} />
           <div>
             <h1>IITB Course Archive</h1>
-            <p>Autumn 2026–27 · Wing: Aditya Singh</p>
+            <p>
+              {data?.metadata?.running_semester_name || "Spring"}{" "}
+              {(data?.metadata?.running_year_label || "2026-2027").replace(/-(\d{2})(\d{2})$/, "–$2")} · Wing: Aditya Singh
+            </p>
           </div>
         </div>
         <div className="search-wrap">

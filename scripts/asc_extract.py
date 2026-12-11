@@ -211,8 +211,150 @@ def make_cookie(name: str, value: str, path: str = "/") -> Cookie:
     )
 
 
+BRIDGE_JS = r"""
+// Paste into the devtools console of a logged-in https://asc.iitb.ac.in tab.
+(async () => {
+  const BRIDGE = "http://127.0.0.1:__PORT__";
+  const WORKERS = __WORKERS__;
+  window.__ascBridgeStop = false;
+  async function worker() {
+    while (!window.__ascBridgeStop) {
+      let job;
+      try {
+        const r = await fetch(BRIDGE + "/next");
+        if (r.status === 204) continue;
+        if (r.status === 410) { window.__ascBridgeStop = true; break; }
+        job = await r.json();
+      } catch (e) { await new Promise(s => setTimeout(s, 1000)); continue; }
+      let status = 0, buf = new ArrayBuffer(0);
+      try {
+        const init = { method: job.method, credentials: "include" };
+        if (job.referer) init.referrer = job.referer;
+        if (job.body != null) {
+          init.body = job.body;
+          init.headers = { "Content-Type": "application/x-www-form-urlencoded" };
+        }
+        const resp = await fetch(job.url, init);
+        status = resp.status;
+        buf = await resp.arrayBuffer();
+      } catch (e) { status = -1; buf = new TextEncoder().encode(String(e)).buffer; }
+      await fetch(BRIDGE + "/result?id=" + job.id + "&status=" + status, { method: "POST", body: buf });
+    }
+  }
+  for (let i = 0; i < WORKERS; i++) worker();
+  return "ASC bridge started";
+})();
+"""
+
+
+class BrowserBridge:
+    """Serve fetch jobs to a logged-in browser tab and collect raw responses.
+
+    ASC marks JSESSIONID HttpOnly, so it cannot be copied out of the browser.
+    Instead the browser pulls jobs from this local server, performs them with
+    its own session, and posts the raw response bytes back.
+    """
+
+    def __init__(self, port: int) -> None:
+        import queue
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        self.jobs: "queue.Queue[dict[str, Any]]" = queue.Queue()
+        self.results: dict[int, tuple[int, bytes]] = {}
+        self.cond = threading.Condition()
+        self.next_id = 0
+        self.closed = False
+        bridge = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args: Any) -> None:  # keep stdout readable
+                return
+
+            def _cors(self) -> None:
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "*")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+
+            def do_OPTIONS(self) -> None:
+                self.send_response(204)
+                self._cors()
+                self.end_headers()
+
+            def do_GET(self) -> None:
+                if not self.path.startswith("/next"):
+                    self.send_response(404)
+                    self._cors()
+                    self.end_headers()
+                    return
+                if bridge.closed:
+                    self.send_response(410)
+                    self._cors()
+                    self.end_headers()
+                    return
+                try:
+                    job = bridge.jobs.get(timeout=20)
+                except queue.Empty:
+                    self.send_response(204)
+                    self._cors()
+                    self.end_headers()
+                    return
+                payload = json.dumps(job).encode("utf-8")
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_POST(self) -> None:
+                query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if length else b""
+                self.send_response(204)
+                self._cors()
+                self.end_headers()
+                try:
+                    job_id = int(query["id"][0])
+                    status = int(query.get("status", ["0"])[0])
+                except (KeyError, ValueError):
+                    return
+                with bridge.cond:
+                    bridge.results[job_id] = (status, body)
+                    bridge.cond.notify_all()
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def request(self, url: str, method: str, body: str | None, referer: str | None, timeout: int) -> tuple[int, bytes]:
+        with self.cond:
+            job_id = self.next_id
+            self.next_id += 1
+        self.jobs.put({"id": job_id, "url": url, "method": method, "body": body, "referer": referer})
+        deadline = time.time() + max(timeout, 30) * 4
+        with self.cond:
+            while job_id not in self.results:
+                remaining = deadline - time.time()
+                if remaining <= 0:
+                    raise RuntimeError(f"Browser bridge timed out fetching {url}; is the bridge script running?")
+                self.cond.wait(timeout=min(remaining, 5))
+            return self.results.pop(job_id)
+
+    def close(self) -> None:
+        self.closed = True
+
+
 class AscClient:
-    def __init__(self, session_cookie: str, cache_dir: Path, sleep_seconds: float = 0.08) -> None:
+    def __init__(
+        self,
+        session_cookie: str,
+        cache_dir: Path,
+        sleep_seconds: float = 0.08,
+        bridge: BrowserBridge | None = None,
+    ) -> None:
+        self.bridge = bridge
         self.cache_dir = cache_dir
         self.sleep_seconds = sleep_seconds
         self.jar = CookieJar()
@@ -250,7 +392,6 @@ class AscClient:
         else:
             cache_path = None
 
-        self._sleep_if_needed()
         body: bytes | None = None
         full_url = url
         if data is not None:
@@ -260,6 +401,25 @@ class AscClient:
                 full_url = full_url + sep + encoded.decode("utf-8")
             else:
                 body = encoded
+
+        if self.bridge is not None:
+            raw = b""
+            for attempt in range(3):
+                status, raw = self.bridge.request(
+                    full_url,
+                    method.upper(),
+                    body.decode("utf-8") if body is not None else ("" if method.upper() == "POST" else None),
+                    referer,
+                    timeout,
+                )
+                if status == 200:
+                    break
+                time.sleep(2 * (attempt + 1))
+            else:
+                raise RuntimeError(f"HTTP {status} fetching {url} via browser: {raw[:200]!r}")
+            return self._finish(url, raw, cache_path)
+
+        self._sleep_if_needed()
 
         headers = {
             "User-Agent": "Mozilla/5.0 ASC data extraction script",
@@ -278,7 +438,9 @@ class AscClient:
             raise RuntimeError(f"HTTP {exc.code} fetching {url}: {raw[:200]!r}") from exc
         finally:
             self.last_request_at = time.time()
+        return self._finish(url, raw, cache_path)
 
+    def _finish(self, url: str, raw: bytes, cache_path: Path | None) -> str:
         text = raw.decode("iso-8859-1", errors="replace")
         if looks_like_session_redirect(text):
             raise RuntimeError(f"ASC returned session redirect while fetching {url}. Refresh the session and retry.")
@@ -321,7 +483,12 @@ class AscClient:
 
 
 def find_security_token(menu_html: str) -> str:
-    match = re.search(r"(TF[^'\"<>\\s]+)", menu_html)
+    # ASC appends an opaque token to every menu link, e.g. allDept.jsp?<token>.
+    # Older sessions used tokens starting with "TF"; newer ones are base64-like.
+    match = re.search(r"allDept\.jsp\?([^'\"<>\s]+)", menu_html)
+    if match:
+        return match.group(1)
+    match = re.search(r"(TF[^'\"<>\s]+)", menu_html)
     return match.group(1) if match else ""
 
 
@@ -776,7 +943,7 @@ def build_distinct_courses(courses: list[dict[str, Any]]) -> list[dict[str, Any]
     return distinct_courses
 
 
-def build_exports(dataset: dict[str, Any], output_dir: Path) -> dict[str, int]:
+def build_exports(dataset: dict[str, Any], output_dir: Path, tag: str) -> dict[str, int]:
     instance_rows: list[dict[str, Any]] = []
     distinct_rows: list[dict[str, Any]] = []
     offering_rows: list[dict[str, Any]] = []
@@ -881,7 +1048,7 @@ def build_exports(dataset: dict[str, Any], output_dir: Path) -> dict[str, int]:
 
     grade_fields = [f"grade_{grade}" for grade in sorted(all_grades)]
     write_csv(
-        output_dir / "running_courses_2026_1.csv",
+        output_dir / f"running_courses_{tag}.csv",
         distinct_rows,
         [
             "course_code",
@@ -902,7 +1069,7 @@ def build_exports(dataset: dict[str, Any], output_dir: Path) -> dict[str, int]:
         ],
     )
     write_csv(
-        output_dir / "running_course_instances_2026_1.csv",
+        output_dir / f"running_course_instances_{tag}.csv",
         instance_rows,
         [
             "course_code",
@@ -974,17 +1141,46 @@ def build_exports(dataset: dict[str, Any], output_dir: Path) -> dict[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--session-cookie", default=os.environ.get("ASC_JSESSIONID", ""))
-    parser.add_argument("--base-dir", default="/Users/luffy_sama/Desktop/Workspace/Data")
+    parser.add_argument("--base-dir", default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument("--year", type=int, default=DEFAULT_YEAR)
     parser.add_argument("--semester", type=int, default=DEFAULT_SEMESTER)
     parser.add_argument("--sleep", type=float, default=0.08)
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--max-grade-queries", type=int, default=0, help="Debug cap; 0 means no cap.")
+    parser.add_argument(
+        "--browser-bridge-port",
+        type=int,
+        default=0,
+        help="Fetch through a logged-in browser tab instead of a JSESSIONID (see BRIDGE_JS).",
+    )
+    parser.add_argument("--workers", type=int, default=1, help="Parallel grading fetches (bridge mode).")
+    parser.add_argument(
+        "--reuse-grading",
+        default="",
+        help="Previous grading_by_key.json; entries older than --reuse-before are reused instead of refetched.",
+    )
+    parser.add_argument(
+        "--reuse-before",
+        default="",
+        help="YEAR-SEM cutoff for --reuse-grading, e.g. 2026-1 reuses only semesters before Autumn 2026.",
+    )
+    parser.add_argument(
+        "--extra-grade-semester",
+        default="",
+        help="YEAR-SEM to query for every running course even if its syllabus history omits it (e.g. 2026-1).",
+    )
     args = parser.parse_args()
 
-    if not args.session_cookie:
+    bridge: BrowserBridge | None = None
+    if args.browser_bridge_port:
+        bridge = BrowserBridge(args.browser_bridge_port)
+        print(f"Browser bridge listening on 127.0.0.1:{args.browser_bridge_port}. Run this in the ASC tab:")
+        print(BRIDGE_JS.replace("__PORT__", str(args.browser_bridge_port)).replace("__WORKERS__", str(max(1, args.workers))))
+        sys.stdout.flush()
+    elif not args.session_cookie:
         print("ASC_JSESSIONID is required. Export it or pass --session-cookie.", file=sys.stderr)
         return 2
+    tag = f"{args.year}_{args.semester}"
 
     base_dir = Path(args.base_dir)
     cache_dir = base_dir / "cache" / "html"
@@ -992,7 +1188,7 @@ def main() -> int:
     cache_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    client = AscClient(args.session_cookie, cache_dir, sleep_seconds=args.sleep)
+    client = AscClient(args.session_cookie, cache_dir, sleep_seconds=args.sleep, bridge=bridge)
     print("Bootstrapping ASC session...")
     menu_html = client.bootstrap()
     token = find_security_token(menu_html)
@@ -1012,7 +1208,7 @@ def main() -> int:
     running_departments = parse_running_departments(running_depts_html)
     if not running_departments:
         raise RuntimeError("No running departments parsed.")
-    write_json(output_dir / "running_departments_2026_1.json", running_departments)
+    write_json(output_dir / f"running_departments_{tag}.json", running_departments)
     print(f"Parsed {len(running_departments)} running departments.")
 
     running_courses: list[dict[str, Any]] = []
@@ -1084,17 +1280,46 @@ def main() -> int:
                 "semester": int(enriched["semester"]),
             }
 
+    extra_sem: tuple[int, int] | None = None
+    if args.extra_grade_semester:
+        extra_year, extra_semester = (int(part) for part in args.extra_grade_semester.split("-"))
+        extra_sem = (extra_year, extra_semester)
+        for course in running_courses:
+            code = course["course_code"]
+            unique_grade_keys.setdefault(
+                (code, extra_year, extra_semester),
+                {"course_code": code, "academic_year": extra_year, "semester": extra_semester},
+            )
+
     print(
         f"Matched {matched}/{len(running_courses)} running courses to syllabus. "
         f"Unique grading queries: {len(unique_grade_keys)}"
     )
 
     grading_by_key: dict[str, dict[str, Any]] = {}
-    grade_items = list(unique_grade_keys.values())
+    if args.reuse_grading:
+        cutoff = tuple(int(part) for part in args.reuse_before.split("-")) if args.reuse_before else (9999, 9)
+        previous = json.loads(Path(args.reuse_grading).read_text(encoding="utf-8"))
+        for key, value in previous.items():
+            _code, year_s, sem_s = key.split("|")
+            if (int(year_s), int(sem_s)) >= cutoff:
+                continue
+            if value.get("status") not in ("available", "not_offered"):
+                continue
+            wanted = (_code, int(year_s), int(sem_s))
+            if wanted in unique_grade_keys:
+                grading_by_key[key] = value
+        print(f"Reusing {len(grading_by_key)} grading results from {args.reuse_grading} (before {args.reuse_before}).")
+
+    grade_items = [
+        item
+        for item in unique_grade_keys.values()
+        if f"{item['course_code']}|{item['academic_year']}|{item['semester']}" not in grading_by_key
+    ]
     if args.max_grade_queries:
         grade_items = grade_items[: args.max_grade_queries]
 
-    for idx, item in enumerate(grade_items, start=1):
+    def fetch_grading(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         code = item["course_code"]
         year = item["academic_year"]
         semester = item["semester"]
@@ -1114,12 +1339,43 @@ def main() -> int:
             use_cache=not args.no_cache,
             timeout=60,
         )
-        stats = parse_grading_stats(source, code, year, semester)
-        key = f"{code}|{year}|{semester}"
-        grading_by_key[key] = stats
-        if idx == 1 or idx % 50 == 0 or idx == len(grade_items):
-            available = sum(1 for value in grading_by_key.values() if value.get("status") == "available")
-            print(f"[grading {idx}/{len(grade_items)}] available={available} last={code} {year}-{semester} {stats['status']}")
+        return f"{code}|{year}|{semester}", parse_grading_stats(source, code, year, semester)
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    workers = max(1, args.workers) if bridge is not None else 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for idx, (key, stats) in enumerate(pool.map(fetch_grading, grade_items), start=1):
+            grading_by_key[key] = stats
+            if idx == 1 or idx % 100 == 0 or idx == len(grade_items):
+                available = sum(1 for value in grading_by_key.values() if value.get("status") == "available")
+                print(f"[grading {idx}/{len(grade_items)}] available={available} last={key} {stats['status']}")
+                sys.stdout.flush()
+
+    if extra_sem is not None:
+        # Attach the forced semester as a history row when ASC has grades for it
+        # but the syllabus offering list has not caught up yet.
+        for course in running_courses:
+            code = course["course_code"]
+            has_row = any(
+                (int(o.get("academic_year", 0)), int(o.get("semester", 0))) == extra_sem
+                for o in course["historical_offerings"]
+            )
+            stats = grading_by_key.get(f"{code}|{extra_sem[0]}|{extra_sem[1]}", {})
+            if not has_row and stats.get("status") == "available":
+                course["historical_offerings"].insert(
+                    0,
+                    {
+                        "parse_status": "ok",
+                        "academic_year": extra_sem[0],
+                        "academic_year_label": academic_year_label(extra_sem[0]),
+                        "semester": extra_sem[1],
+                        "semester_name": semester_name(extra_sem[1]),
+                        "instructors_raw": "",
+                        "instructors": [],
+                        "raw": "added from grading statistics",
+                    },
+                )
 
     for course in running_courses:
         for offering in course.get("historical_offerings", []):
@@ -1163,9 +1419,9 @@ def main() -> int:
         1 for course in dataset["distinct_courses"] if course.get("syllabus_matched")
     )
 
-    write_json(output_dir / "asc_course_grades_2026_1.json", dataset)
+    write_json(output_dir / f"asc_course_grades_{tag}.json", dataset)
     write_json(output_dir / "grading_by_key.json", grading_by_key)
-    export_counts = build_exports(dataset, output_dir)
+    export_counts = build_exports(dataset, output_dir, tag)
 
     status_counts: dict[str, int] = {}
     for value in grading_by_key.values():
@@ -1176,13 +1432,13 @@ def main() -> int:
         "grading_status_counts": status_counts,
         "exports": export_counts,
         "output_files": [
-            "asc_course_grades_2026_1.json",
-            "running_courses_2026_1.csv",
-            "running_course_instances_2026_1.csv",
+            f"asc_course_grades_{tag}.json",
+            f"running_courses_{tag}.csv",
+            f"running_course_instances_{tag}.csv",
             "historical_offerings_with_grade_aggregates.csv",
             "grade_sections.csv",
             "grade_counts_long.csv",
-            "running_departments_2026_1.json",
+            f"running_departments_{tag}.json",
             "syllabus_courses_by_code.json",
             "grading_by_key.json",
         ],
