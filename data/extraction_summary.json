@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-11T14:46:23.328625+00:00",
+  "source": "IITB ASC",
+  "running_year": 2026,
+  "running_year_label": "2026-2027",
+  "running_semester": 2,
+  "running_semester_name": "Spring",
+  "running_departments_count": 30,
+  "running_course_instances_count": 1292,
+  "running_courses_count": 1004,
+  "syllabus_departments_count": 38,
+  "syllabus_course_records_count": 6222,
+  "unique_syllabus_courses_count": 6164,
+  "matched_running_course_instances_count": 1141,
+  "matched_running_courses_count": 891,
+  "unique_grading_queries_count": 5521,
+  "queried_grading_count": 5521,
+  "grading_status_counts": {
+    "available": 3605,
+    "not_offered": 1915,
+    "no_grade_table": 1
+  },
+  "exports": {
+    "running_courses": 1004,
+    "running_course_instances": 1292,
+    "historical_offerings": 4653,
+    "grade_sections": 4441,
+    "grade_count_rows": 23401
+  },
+  "output_files": [
+    "asc_course_grades_2026_2.json",
+    "running_courses_2026_2.csv",
+    "running_course_instances_2026_2.csv",
+    "historical_offerings_with_grade_aggregates.csv",
+    "grade_sections.csv",
+    "grade_counts_long.csv",
+    "running_departments_2026_2.json",
+    "syllabus_courses_by_code.json",
+    "grading_by_key.json"
+  ]
+}
